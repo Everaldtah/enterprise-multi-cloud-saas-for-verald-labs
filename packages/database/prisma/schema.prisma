@@ -1,0 +1,311 @@
+// VeraldLabs Database Schema
+// Multi-tenant SaaS architecture designed for scalability and security
+
+generator client {
+  provider = "prisma-client-js"
+  previewFeatures = ["fullTextSearch", "fullTextIndex"]
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// IDENTITY & AUTHENTICATION
+// ============================================
+
+/// User account representing an individual person
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  passwordHash      String    @map("password_hash")
+  name              String?
+  avatar            String?
+  emailVerified     Boolean   @default(false) @map("email_verified")
+  emailVerifiedAt   DateTime? @map("email_verified_at")
+  verificationToken String?   @unique @map("verification_token")
+
+  // Reset password
+  resetToken        String?   @unique @map("reset_token")
+  resetTokenExpires DateTime? @map("reset_token_expires")
+
+  // Timestamps
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  lastLoginAt       DateTime? @map("last_login_at")
+
+  // Relations
+  memberships       Membership[]
+  ownedOrganizations Organization[] @relation("OrganizationOwner")
+  apiKeys           ApiKey[]
+  contactMessages   ContactMessage[]
+  usageLogs         UsageLog[]
+  auditLogs         AuditLog[]
+
+  @@map("users")
+  @@index([email])
+  @@index([emailVerified])
+}
+
+/// Organization for multi-tenant SaaS
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  logo        String?
+
+  // Subscription & Billing
+  ownerId     String   @map("owner_id")
+  plan        SubscriptionPlan @default(FREE)
+  stripeCustomerId     String? @unique @map("stripe_customer_id")
+  stripeSubscriptionId String? @unique @map("stripe_subscription_id")
+  subscriptionStatus   SubscriptionStatus? @map("subscription_status")
+  trialEndsAt          DateTime? @map("trial_ends_at")
+
+  // Timestamps
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  owner       User     @relation("OrganizationOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+  apiKeys     ApiKey[]
+  products    Product[]
+  usageLogs   UsageLog[]
+
+  @@map("organizations")
+  @@index([slug])
+  @@index([ownerId])
+  @@index([plan])
+}
+
+/// Organization membership with roles
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String       @map("user_id")
+  organizationId String       @map("organization_id")
+  role           MembershipRole @default(MEMBER)
+
+  // Timestamps
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  // Relations
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@map("memberships")
+  @@index([userId])
+  @@index([organizationId])
+}
+
+// ============================================
+// PRODUCTS & CONTENT
+// ============================================
+
+model Product {
+  id             String       @id @default(cuid())
+  name           String
+  slug           String       @unique
+  description    String?
+  longDescription String?     @map("long_description")
+
+  // Pricing
+  price          Float?
+  currency       String       @default("USD")
+
+  // Categorization
+  category       String?
+  tags           String[]
+
+  // Status
+  status         ProductStatus @default(DRAFT)
+  visibility     ProductVisibility @default(PRIVATE)
+
+  // Organization ownership
+  organizationId String       @map("organization_id")
+
+  // Metadata
+  metadata       Json?
+
+  // Timestamps
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  publishedAt    DateTime?    @map("published_at")
+
+  @@map("products")
+  @@index([slug])
+  @@index([organizationId])
+  @@index([status])
+  @@index([visibility])
+}
+
+// ============================================
+// AUTHENTICATION: API KEYS
+// ============================================
+
+model ApiKey {
+  id             String    @id @default(cuid())
+  name           String
+  key            String    @unique
+
+  // Permissions
+  scopes         String[]  @default([])
+
+  // Rate limiting
+  rateLimit      Int?      @map("rate_limit")
+
+  // Expiration
+  expiresAt      DateTime? @map("expires_at")
+  lastUsedAt     DateTime? @map("last_used_at")
+
+  // Ownership
+  userId         String    @map("user_id")
+  organizationId String    @map("organization_id")
+
+  // Timestamps
+  createdAt      DateTime  @default(now()) @map("created_at")
+  revokedAt      DateTime? @map("revoked_at")
+
+  // Relations
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("api_keys")
+  @@index([organizationId])
+  @@index([userId])
+}
+
+// ============================================
+// USAGE METERING & QUOTAS
+// ============================================
+
+model UsageLog {
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  metric         String   // e.g., "api_requests", "ai_tokens", "storage_mb"
+  value          Float
+
+  // Context
+  metadata       Json?
+  userId         String?  @map("user_id")
+
+  // Timestamp
+  timestamp      DateTime @default(now()) @map("timestamp")
+
+  // Relations
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?    @relation(fields: [userId], references: [id])
+
+  @@map("usage_logs")
+  @@index([organizationId, timestamp])
+  @@index([organizationId, metric, timestamp])
+  @@index([userId, timestamp])
+}
+
+// ============================================
+// COMMUNICATION
+// ============================================
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String
+  message   String
+
+  // Context
+  userId    String?  @map("user_id")
+
+  // Status
+  status    MessageStatus @default(PENDING)
+
+  // Timestamps
+  createdAt DateTime @default(now()) @map("created_at")
+  respondedAt DateTime? @map("responded_at")
+
+  // Relations
+  user      User?    @relation(fields: [userId], references: [id])
+
+  @@map("contact_messages")
+  @@index([email])
+  @@index([status])
+}
+
+// ============================================
+// SECURITY & AUDIT
+// ============================================
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?  @map("user_id")
+  action     String   // e.g., "user.login", "org.create", "api_key.generate"
+  resource   String?  // e.g., "user:abc123", "org:def456"
+  metadata   Json?
+
+  // Request info
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+
+  // Timestamp
+  timestamp  DateTime @default(now()) @map("timestamp")
+
+  // Relations
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@map("audit_logs")
+  @@index([userId, timestamp])
+  @@index([action, timestamp])
+  @@index([resource])
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum SubscriptionPlan {
+  FREE
+  STARTER
+  PRO
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum ProductStatus {
+  DRAFT
+  UNDER_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ProductVisibility {
+  PUBLIC
+  PRIVATE
+  UNLISTED
+}
+
+enum MessageStatus {
+  PENDING
+  IN_PROGRESS
+  RESOLVED
+  SPAM
+}
