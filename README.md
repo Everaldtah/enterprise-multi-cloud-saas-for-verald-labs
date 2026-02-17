@@ -1,10 +1,10 @@
-# VeraldLabs Backend Platform
+# Codebase for Multi-Cloud SaaS Platform
 
-Production-ready, scalable SaaS backend for the VeraldLabs AI platform.
+Production-ready, scalable SaaS backend platform for multi-cloud deployments.
 
 ## Overview
 
-This backend platform provides a complete foundation for the VeraldLabs AI SaaS, including:
+This codebase provides a complete foundation for a multi-cloud SaaS platform, including:
 
 - **Authentication**: JWT-based auth with refresh tokens, email verification, password reset
 - **Multi-tenant Organizations**: Role-based access control (RBAC), team management
@@ -41,7 +41,7 @@ This backend platform provides a complete foundation for the VeraldLabs AI SaaS,
 ## Project Structure
 
 ```
-veraldlabs-backend/
+multi-cloud-saas/
 ├── apps/
 │   └── api/                        # Main NestJS application
 │       ├── src/
@@ -331,13 +331,13 @@ fly deploy
 
 ```bash
 # Build image
-docker build -t veraldlabs-backend .
+docker build -t multi-cloud-saas .
 
 # Run
 docker run -p 3001:3001 \
   -e DATABASE_URL="..." \
   -e JWT_ACCESS_SECRET="..." \
-  veraldlabs-backend
+  multi-cloud-saas
 ```
 
 ## Monitoring & Observability
@@ -498,14 +498,12 @@ npm run prisma:push  # Skip migration creation
 
 ## Support
 
-- **Issues**: https://github.com/veraldlabs/backend/issues
-- **Email**: support@veraldlabs.co.uk
-- **Documentation**: https://docs.veraldlabs.co.uk
+- **Issues**: https://github.com/Everaldtah/enterprise-multi-cloud-saas-for-verald-labs/issues
 
 ## License
 
-PROPRIETARY - Copyright © 2025 VeraldLabs
+MIT License - Copyright © 2025
 
 ---
 
-Built with ❤️ by VeraldLabs
+Built with ❤️ for Multi-Cloud SaaS
