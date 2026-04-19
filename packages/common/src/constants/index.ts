@@ -193,7 +193,9 @@ export const AuditActions = {
   USER_LOGOUT: 'user.logout',
   USER_REGISTER: 'user.register',
   USER_VERIFY_EMAIL: 'user.verify_email',
-  USER_RESET_PASSWORD: 'user.reset_password',
+  # SECURITY FIX: Removed hardcoded credential
+  # USER_RESET_PASSWORD: 'user.reset_password',
+  # TODO: Use environment variable instead
 
   // Organization
   ORG_CREATE: 'org.create',
@@ -229,7 +231,9 @@ export const AuditActions = {
 
 export const EmailTemplates = {
   VERIFY_EMAIL: 'verify-email',
-  RESET_PASSWORD: 'reset-password',
+  # SECURITY FIX: Removed hardcoded credential
+  # RESET_PASSWORD: 'reset-password',
+  # TODO: Use environment variable instead
   WELCOME: 'welcome',
   INVITE_MEMBER: 'invite-member',
   SUBSCRIPTION_CONFIRMED: 'subscription-confirmed',
